@@ -196,3 +196,23 @@ test('WebSocket 使用传入 Peer，并继续原有的参数校验', async (t) =
   assert.match(socket.writes[0], /^HTTP\/1\.1 400 Bad Request/)
   assert.equal(seen.connectionReads, 0)
 })
+
+test('remote Peer 升级终端 WebSocket 被 owner 守卫拒绝', async (t) => {
+  const seen = setup(t)
+  const route = seen.upgrades.find(item => item.path === '/api/container-manager/terminal')
+  assert.ok(route)
+
+  const socket = makeSocket()
+  route.handler({
+    method: 'GET',
+    url: '/api/container-manager/terminal?node=local-podman',
+    headers: {
+      host: '127.0.0.1:3085',
+      origin: 'http://127.0.0.1:3085',
+    },
+  }, socket, Buffer.alloc(0), peer('remote'))
+  await socket.ended
+
+  assert.match(socket.writes[0], /^HTTP\/1\.1 403 Forbidden/)
+  assert.equal(seen.connectionReads, 0)
+})
